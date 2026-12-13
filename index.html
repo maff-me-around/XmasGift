@@ -7,7 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
-<script src="lib/opentype.min.js"></script>
 <style>
   /* Font Schoolbell (copia locale: lo stesso file serve per disegnare la scia magica) */
   @font-face { font-family: 'Schoolbell'; src: url('fonts/Schoolbell.woff2') format('woff2'), url('fonts/Schoolbell.woff') format('woff'); font-display: block; }
@@ -185,7 +184,8 @@
 const IMG_W = 2602, IMG_H = 1464;       // dimensioni di lettera.jpg
 const PAPER = { l: 0.17, r: 0.83, t: 0.0, b: 1.0 };  // zona da tenere sempre visibile
 const POLL_MS = 3000;                   // controllo nuovi messaggi ogni 3 secondi
-const PEN_SPEED = 0.022;                // velocità della scia (in "caratteri" al millisecondo: più alto = più veloce)
+const PASS_MS = 2600;                   // durata del passaggio della scia su un messaggio (ms)
+const LOOPS = 2;                        // quante spirali disegna la scia
 const GLITTER = 1.0;                    // quantità di scintille (1 = normale, 2 = doppio)
 const FONT_FS = 0.036;                  // dimensione carattere (frazione dell'altezza della lettera)
 
@@ -234,10 +234,6 @@ function pruneOld() {
 // ─── MOTORE DELLA SCIA MAGICA ─────────────────────────────────────────────────
 // Le forme delle lettere vengono lette dal file del font; una "punta" luminosa
 // percorre il tratto di ogni lettera lasciando polvere dorata e stelline.
-let FONT = null;
-try { opentype.load('fonts/Schoolbell.woff', (err, f) => { if (!err) FONT = f; else console.warn(err); }); }
-catch (e) { console.warn('opentype non disponibile', e); }
-
 const fx = document.getElementById('fx');
 const ctx = fx.getContext('2d');
 const particles = [];
@@ -258,120 +254,125 @@ function makeSprite(draw) {
 }
 const SPR_DOT = makeSprite((g, r) => {
   const gr = g.createRadialGradient(r, r, 0, r, r, r);
-  gr.addColorStop(0, 'rgba(255,255,250,1)');
-  gr.addColorStop(0.1, 'rgba(255,244,200,1)');
-  gr.addColorStop(0.18, 'rgba(250,196,60,0.95)');
-  gr.addColorStop(0.32, 'rgba(226,150,20,0.35)');
-  gr.addColorStop(0.6, 'rgba(210,130,10,0.07)');
-  gr.addColorStop(1, 'rgba(200,120,10,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.16, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.24, 'rgba(255,250,235,0.95)');
+  gr.addColorStop(0.36, 'rgba(225,165,60,0.55)');
+  gr.addColorStop(0.6, 'rgba(170,105,25,0.18)');
+  gr.addColorStop(1, 'rgba(170,105,25,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
 });
 const SPR_STAR = makeSprite((g, r) => {
   const ray = (ang, len, w) => {
     g.save(); g.translate(r, r); g.rotate(ang);
     const lg = g.createLinearGradient(-len, 0, len, 0);
-    lg.addColorStop(0, 'rgba(240,170,40,0)');
+    lg.addColorStop(0, 'rgba(255,230,170,0)');
     lg.addColorStop(0.5, 'rgba(255,255,240,1)');
-    lg.addColorStop(1, 'rgba(240,170,40,0)');
+    lg.addColorStop(1, 'rgba(255,230,170,0)');
     g.fillStyle = lg; g.beginPath();
     g.moveTo(-len, 0); g.lineTo(0, -w); g.lineTo(len, 0); g.lineTo(0, w); g.closePath(); g.fill();
     g.restore();
   };
   const gr = g.createRadialGradient(r, r, 0, r, r, r * 0.45);
-  gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.25, 'rgba(255,210,90,0.9)'); gr.addColorStop(0.6, 'rgba(225,150,20,0.3)'); gr.addColorStop(1, 'rgba(220,140,20,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,250,230,0.95)'); gr.addColorStop(0.6, 'rgba(210,145,45,0.4)'); gr.addColorStop(1, 'rgba(180,115,30,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  ray(0, r, 2.6); ray(Math.PI / 2, r, 2.6);
+  ray(0, r, 3.2); ray(Math.PI / 2, r, 3.2);
   ray(Math.PI / 4, r * 0.45, 1.6); ray(-Math.PI / 4, r * 0.45, 1.6);
 });
 
 function spawn(x, y, fs, nx, ny) {
   const R = Math.random;
-  const n = Math.max(1, Math.round((1.5 + R() * 2) * GLITTER));
+  const n = Math.max(1, Math.round((2 + R() * 2.5) * GLITTER));
   for (let i = 0; i < n; i++) {
     const r = R();
-    const spread = r < 0.6 ? fs * 0.04 : r < 0.9 ? fs * 0.14 : fs * 0.35;   // nucleo denso + polvere sparsa
+    const spread = r < 0.5 ? fs * 0.08 : r < 0.85 ? fs * 0.22 : fs * 0.45;   // nucleo denso + polvere sparsa
     particles.push({
       x: x + (R() - 0.5) * 2 * spread, y: y + (R() - 0.5) * 2 * spread,
       vx: (R() - 0.5) * 0.014 * fs / 30, vy: (R() - 0.35) * 0.012 * fs / 30,
       age: 0, life: 1400 + R() * 2400,
-      size: fs * (r < 0.6 ? 0.1 + R() * 0.2 : 0.07 + R() * 0.12), star: false, tw: R() * 6.28, tws: 0.004 + R() * 0.012,
+      size: fs * (r < 0.5 ? 0.16 + R() * 0.26 : 0.1 + R() * 0.16), star: false, tw: R() * 6.28, tws: 0.004 + R() * 0.012,
     });
   }
   if (R() < 0.09 * GLITTER) {   // stelle a quattro punte
     particles.push({ x: x + (R() - 0.5) * fs * 0.4, y: y + (R() - 0.5) * fs * 0.4, vx: 0, vy: 0.001,
-      age: 0, life: 1200 + R() * 1600, size: fs * (0.9 + R() * 1.3), star: true, tw: R() * 6.28, tws: 0.003 + R() * 0.004 });
+      age: 0, life: 1200 + R() * 1600, size: fs * (1.0 + R() * 1.4), star: true, tw: R() * 6.28, tws: 0.003 + R() * 0.004 });
   }
 }
 
-// Trasforma il glifo in una lista di tracciati (polilinee) da percorrere
-function glyphStrokes(ch, x, y, fs) {
-  if (!FONT) return null;
-  const cmds = FONT.getPath(ch, x, y, fs).commands;
-  const contours = []; let cur = null, px = 0, py = 0, sx = 0, sy = 0;
-  const STEPS = 10;
-  for (const c of cmds) {
-    if (c.type === 'M') { cur = [{ x: c.x, y: c.y }]; contours.push(cur); px = sx = c.x; py = sy = c.y; }
-    else if (c.type === 'L') { cur.push({ x: c.x, y: c.y }); px = c.x; py = c.y; }
-    else if (c.type === 'Q') {
-      for (let i = 1; i <= STEPS; i++) { const t = i / STEPS, u = 1 - t;
-        cur.push({ x: u*u*px + 2*u*t*c.x1 + t*t*c.x, y: u*u*py + 2*u*t*c.y1 + t*t*c.y }); }
-      px = c.x; py = c.y;
-    } else if (c.type === 'C') {
-      for (let i = 1; i <= STEPS; i++) { const t = i / STEPS, u = 1 - t;
-        cur.push({ x: u*u*u*px + 3*u*u*t*c.x1 + 3*u*t*t*c.x2 + t*t*t*c.x,
-                   y: u*u*u*py + 3*u*u*t*c.y1 + 3*u*t*t*c.y2 + t*t*t*c.y }); }
-      px = c.x; py = c.y;
-    } else if (c.type === 'Z' && cur) { cur.push({ x: sx, y: sy }); }
+// Percorso a spirale sopra una riga di testo (cicloide allungata: fa dei riccioli)
+function spiralPath(x0, x1, yc, fs) {
+  const W = x1 - x0, n = Math.max(LOOPS, Math.round(W / (fs * 14)) + LOOPS - 1);
+  const rx = Math.max(W / (2 * Math.PI * n) * 1.9, fs * 0.9), ry = fs * 0.75;
+  const pts = [], N = 260 * n;
+  for (let i = 0; i <= N; i++) {
+    const th = i / N * 2 * Math.PI * n;
+    const base = x0 + W * i / N;
+    pts.push({ x: base - rx * Math.sin(th), y: yc + ry * Math.cos(th) * (0.8 + 0.2 * Math.sin(th * 0.5)) - fs * 0.15, base });
   }
-  return contours.filter(c => c.length > 1);
+  return pts;
 }
 
-// Prepara il "percorso della penna" per un messaggio già inserito nella pagina
+// Prepara il passaggio della scia su un messaggio già inserito nella pagina
 function startMagic(el, onDone) {
   const sr = stage.getBoundingClientRect();
   const fs = parseFloat(writing.style.fontSize) || 30;
-  const chars = [];
-  el.querySelectorAll('.word').forEach(word => {
-    const base = word.querySelector('.bl').getBoundingClientRect().top - sr.top;
-    word.querySelectorAll('.ch').forEach(ch => {
-      const r = ch.getBoundingClientRect();
-      let strokes = glyphStrokes(ch.textContent, r.left - sr.left, base, fs);
-      if (!strokes || !strokes.length) {
-        // riserva: un ricciolo che attraversa la lettera
-        const x0 = r.left - sr.left, w = r.width, yc = base - fs * 0.3, pts = [];
-        for (let i = 0; i <= 20; i++) pts.push({ x: x0 + w * i / 20, y: yc + Math.sin(i / 20 * 6.28) * fs * 0.2 });
-        strokes = [pts];
-      }
-      chars.push({ el: ch, strokes });
-    });
+  // raggruppa le lettere per riga
+  const lines = [];
+  el.querySelectorAll('.ch').forEach(ch => {
+    const r = ch.getBoundingClientRect();
+    const y = Math.round(r.top - sr.top), cx = r.left - sr.left + r.width / 2;
+    let line = lines.find(l => Math.abs(l.y - y) < fs * 0.5);
+    if (!line) { line = { y, h: r.height, x0: Infinity, x1: -Infinity, chars: [] }; lines.push(line); }
+    line.x0 = Math.min(line.x0, r.left - sr.left); line.x1 = Math.max(line.x1, r.right - sr.left);
+    line.chars.push({ el: ch, cx });
   });
-  jobs.push({ el, chars, fs, ci: 0, si: 0, pi: 0, carry: 0, tip: null, onDone });
+  lines.sort((a, b) => a.y - b.y);
+  // un unico percorso che attraversa tutte le righe
+  const path = [];
+  lines.forEach((l, li) => {
+    const pts = spiralPath(l.x0 - fs * 0.6, l.x1 + fs * 0.6, l.y + l.h / 2, fs);
+    pts.forEach(p => { p.line = li; path.push(p); });
+  });
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) {
+    const jump = path[i].line !== path[i - 1].line;
+    cum.push(cum[i - 1] + (jump ? 0 : Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y)));
+  }
+  const dur = PASS_MS * (1 + (lines.length - 1) * 0.6);
+  jobs.push({ el, lines, path, cum, total: cum[cum.length - 1], fs, t: 0, dur, idx: 0, lastD: 0, tip: null, onDone });
   if (!fxRunning) { fxRunning = true; lastT = performance.now(); requestAnimationFrame(tick); }
 }
 
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
 function advance(job, dt) {
-  let budget = PEN_SPEED * job.fs * dt;        // pixel da percorrere in questo frame
-  const step = Math.max(1, job.fs * 0.035);  // distanza tra un granello e l'altro
-  while (budget > 0 && job.ci < job.chars.length) {
-    const c = job.chars[job.ci];
-    const stroke = c.strokes[job.si];
-    if (!stroke || job.pi >= stroke.length - 1) {
-      job.si++; job.pi = 0; job.carry = 0;
-      if (job.si >= c.strokes.length) { const e = c.el; setTimeout(() => e.classList.add('inked'), 600); job.ci++; job.si = 0; }
-      continue;
-    }
-    const a = stroke[job.pi], b = stroke[job.pi + 1];
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 0.001;
-    let t = job.carry;
-    while (t < len && budget > 0) {
-      const k = t / len;
-      job.tip = { x: a.x + dx * k, y: a.y + dy * k };
-      spawn(job.tip.x, job.tip.y, job.fs);
-      t += step; budget -= step;
-    }
-    if (t >= len) { job.pi++; job.carry = t - len; } else job.carry = t;
+  job.t = Math.min(job.dur, job.t + dt);
+  const target = easeInOut(job.t / job.dur) * job.total;
+  const step = Math.max(1, job.fs * 0.06);
+  const { path, cum } = job;
+  // distribuisce i granelli lungo il tratto percorso in questo frame
+  let d = job.lastD;
+  while (d < target) {
+    d = Math.min(target, d + step);
+    while (job.idx < path.length - 2 && cum[job.idx + 1] < d) job.idx++;
+    const a = path[job.idx], b = path[job.idx + 1];
+    const seg = cum[job.idx + 1] - cum[job.idx] || 1;
+    const k = Math.max(0, Math.min(1, (d - cum[job.idx]) / seg));
+    job.tip = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, base: a.base + (b.base - a.base) * k, line: a.line };
+    spawn(job.tip.x, job.tip.y, job.fs);
   }
-  return job.ci >= job.chars.length;
+  job.lastD = target;
+  // fa comparire le lettere che la scia ha superato
+  if (job.tip) job.lines.forEach((l, li) => l.chars.forEach(c => {
+    if (!c.done && (li < job.tip.line || (li === job.tip.line && job.tip.base >= c.cx))) {
+      c.done = true; const e = c.el; setTimeout(() => e.classList.add('inked'), 250);
+    }
+  }));
+  if (job.t >= job.dur) {
+    job.lines.forEach(l => l.chars.forEach(c => c.el.classList.add('inked')));
+    return true;
+  }
+  return false;
 }
 
 function tick(now) {
@@ -395,8 +396,8 @@ function tick(now) {
     ctx.drawImage(p.star ? SPR_STAR : SPR_DOT, p.x - s / 2, p.y - s / 2, s, s);
   }
   // la punta della "bacchetta"
-  for (const j of jobs) if (j.tip) {
-    const s = j.fs * 1.3, pulse = 0.85 + 0.15 * Math.sin(now / 60);
+  for (const j of jobs) if (j.tip && j.t < j.dur) {
+    const s = j.fs * 1.6, pulse = 0.85 + 0.15 * Math.sin(now / 60);
     ctx.globalAlpha = 1;
     ctx.drawImage(SPR_DOT, j.tip.x - s / 2, j.tip.y - s / 2, s, s);
     ctx.globalAlpha = 0.9;
