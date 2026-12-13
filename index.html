@@ -6,10 +6,10 @@
 <title>Messaggi · Casa Kharfi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cedarville+Cursive&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Short+Stack&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
 <style>
   /* Copia locale del font: funziona anche se Google Fonts non è raggiungibile */
-  @font-face { font-family: 'Cedarville Cursive Local'; src: url('fonts/CedarvilleCursive.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Short Stack Local'; src: url('fonts/ShortStack.woff2') format('woff2'); font-display: swap; }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #1b6b45; }
 
@@ -25,38 +25,59 @@
     left: 21%; right: 21%;
     top: 21.5%; bottom: 10.5%;
     overflow: hidden;
-    /* sfumatura in alto: i messaggi che salgono svaniscono */
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
-            mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+    /* sfumatura in basso: i messaggi che scendono svaniscono */
+    -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
   }
   #writing {
-    position: absolute; left: 0; right: 0; bottom: 0;
-    transition: transform 1.4s cubic-bezier(.25,.8,.3,1);
-    font-family: 'Cedarville Cursive', 'Cedarville Cursive Local', cursive;
+    position: absolute; left: 0; right: 0; top: 0;
+    font-family: 'Short Stack', 'Short Stack Local', cursive;
     color: #1d2540;
     text-align: center;
-    line-height: 1.45;
+    line-height: 1.2;
   }
   .msg {
-    margin: 0.35em 0;
-    transition: opacity 0.8s;
+    padding: 0.18em 0;
+    transition: opacity 0.8s, height 1.2s cubic-bezier(.25,.8,.3,1);
     cursor: context-menu;
   }
   .msg.dying { opacity: 0; }
-  .msg.hidden { display: none; }
-  .word {
-    display: inline-block;
-    padding: 0.15em 0.03em;
-    margin: -0.15em 0;
-    text-shadow: 0 0 0.6px rgba(29,37,64,0.55);
+  .msg.opening { overflow: hidden; }
+  .word { display: inline-block; white-space: nowrap; }
+  .ch { display: inline-block; }
+
+  /* ── Comparsa magica: ogni lettera si materializza dorata e luminosa ── */
+  .msg.magic .ch {
+    opacity: 0;
+    animation: conjure 1.3s cubic-bezier(.2,.7,.3,1) var(--delay) forwards;
   }
-  /* Scrittura a mano: ogni parola si "disegna" da sinistra a destra */
-  .msg.writing .word {
-    clip-path: inset(-30% 100% -30% -10%);
-    animation: write var(--d) linear var(--delay) forwards;
+  @keyframes conjure {
+    0%   { opacity: 0; filter: blur(10px); transform: translateY(-0.35em) scale(1.8) rotate(-8deg);
+           color: #fff6d0; text-shadow: 0 0 0.6em #ffd76a, 0 0 1.2em #ffb93b; }
+    35%  { opacity: 1; filter: blur(0);    transform: translateY(0) scale(1.08) rotate(0);
+           color: #fff2b8; text-shadow: 0 0 0.35em #ffd76a, 0 0 0.9em #ffb93b, 0 0 1.6em #ff9f2b; }
+    70%  { color: #c08a2a; text-shadow: 0 0 0.25em rgba(255,200,90,0.6); transform: scale(1); }
+    100% { opacity: 1; filter: blur(0); transform: none; color: #1d2540; text-shadow: none; }
   }
-  @keyframes write {
-    to { clip-path: inset(-30% -15% -30% -10%); }
+  /* Scintille */
+  #sparkles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .spark {
+    position: absolute; width: var(--s); height: var(--s);
+    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    background: radial-gradient(circle, #fffbe6 0%, #ffcc4d 30%, #e8a317 45%, rgba(232,163,23,0) 70%);
+    box-shadow: 0 0 calc(var(--s) * .8) rgba(255,190,60,.7);
+    border-radius: 50%;
+    animation: spark var(--t) ease-out forwards;
+  }
+  .spark.star {
+    background: none; border-radius: 0;
+    color: #f2b01e; font-size: var(--s); line-height: 1; text-align: center;
+    text-shadow: 0 0 4px #fff3c0, 0 0 10px #ffc94a; box-shadow: none;
+  }
+  @keyframes spark {
+    0%   { opacity: 0; transform: translate(0,0) scale(0.3) rotate(0); }
+    15%  { opacity: 1; transform: translate(calc(var(--dx) * .2), calc(var(--dy) * .2)) scale(1.1) rotate(40deg); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(180deg); }
   }
 
   /* ── Config panel ── */
@@ -70,7 +91,7 @@
     font-family: 'DM Mono', monospace;
     display: none;
   }
-  #config h1 { font-family: 'Cedarville Cursive', cursive; font-size: 2rem; color: #f0ede6; margin-bottom: 24px; font-weight: normal; }
+  #config h1 { font-family: 'Short Stack', 'Short Stack Local', cursive; font-size: 1.6rem; color: #f0ede6; margin-bottom: 24px; font-weight: normal; }
   #config label {
     display: block; font-size: 0.62rem; letter-spacing: 0.14em;
     text-transform: uppercase; color: rgba(240,237,230,0.35); margin-bottom: 8px;
@@ -146,6 +167,7 @@
 
 <div id="stage">
   <div id="paper"><div id="writing"></div></div>
+  <div id="sparkles"></div>
 </div>
 
 <!-- Config -->
@@ -182,9 +204,9 @@
 const IMG_W = 2602, IMG_H = 1464;       // dimensioni di lettera.jpg
 const PAPER = { l: 0.17, r: 0.83, t: 0.0, b: 1.0 };  // zona da tenere sempre visibile
 const POLL_MS = 3000;                   // controllo nuovi messaggi ogni 3 secondi
-const MS_PER_CHAR = 90;                 // velocità di scrittura
-const WORD_PAUSE = 120;                 // pausa tra una parola e l'altra
-const FONT_FS = 0.042;                  // dimensione carattere (frazione dell'altezza della lettera)
+const MS_PER_CHAR = 55;                 // velocità di comparsa delle lettere
+const WORD_PAUSE = 90;                  // pausa tra una parola e l'altra
+const FONT_FS = 0.036;                  // dimensione carattere (frazione dell'altezza della lettera)
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
@@ -216,60 +238,88 @@ function layoutStage() {
   fitText();
 }
 
-// Dimensione del testo + rimozione dei messaggi ormai usciti in alto
+// Dimensione del testo + rimozione dei messaggi ormai usciti in basso
 function fitText() {
   writing.style.fontSize = (FONT_FS * stage.clientHeight * state.sizeScale) + 'px';
 }
 function pruneOld() {
-  const top = paper.getBoundingClientRect().top;
+  const bottom = paper.getBoundingClientRect().bottom;
   writing.querySelectorAll('.msg').forEach(m => {
-    if (m.getBoundingClientRect().bottom < top) { m.remove(); }
+    if (m.getBoundingClientRect().top > bottom) m.remove();
   });
 }
 
-// I messaggi sono ancorati in basso: quando ne arriva uno nuovo il blocco
-// cresce verso l'alto; lo spostiamo giù della stessa quantità e poi lo
-// lasciamo scivolare su con la transizione.
-function slideUp(mutate) {
-  const before = writing.offsetHeight;
-  mutate();
-  const delta = writing.offsetHeight - before;
-  if (delta <= 0) return;
-  writing.style.transition = 'none';
-  writing.style.transform = `translateY(${delta}px)`;
-  writing.offsetHeight; // forza il reflow
-  writing.style.transition = '';
-  writing.style.transform = 'translateY(0)';
-  clearTimeout(slideUp.t);
-  slideUp.t = setTimeout(pruneOld, 1600);
+// ─── SCINTILLE ────────────────────────────────────────────────────────────────
+const sparkLayer = document.getElementById('sparkles');
+function sparkleAt(ch) {
+  const r = ch.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  const fs = parseFloat(writing.style.fontSize) || 30;
+  const n = 3 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < n; i++) {
+    const sp = document.createElement('div');
+    const star = Math.random() < 0.35;
+    sp.className = 'spark' + (star ? ' star' : '');
+    if (star) sp.textContent = Math.random() < 0.5 ? '✦' : '✧';
+    const size = fs * (star ? 0.35 + Math.random() * 0.3 : 0.25 + Math.random() * 0.35);
+    sp.style.setProperty('--s', size + 'px');
+    sp.style.setProperty('--t', (700 + Math.random() * 700) + 'ms');
+    sp.style.setProperty('--dx', ((Math.random() - 0.5) * fs * 1.6) + 'px');
+    sp.style.setProperty('--dy', (-(0.3 + Math.random()) * fs * 1.2) + 'px');
+    sp.style.left = (r.left - sr.left + r.width * Math.random()) + 'px';
+    sp.style.top  = (r.top - sr.top + r.height * (0.2 + Math.random() * 0.6)) + 'px';
+    sp.addEventListener('animationend', () => sp.remove());
+    sparkLayer.appendChild(sp);
+  }
 }
 
-// ─── SCRITTURA DI UN MESSAGGIO ────────────────────────────────────────────────
+// ─── COMPARSA DI UN MESSAGGIO (in alto) ───────────────────────────────────────
 function addMessage(text, animate) {
   const el = document.createElement('p');
   el.className = 'msg';
   el.dataset.text = text;
-  el.style.transform = `rotate(${(Math.random() * 2 - 1).toFixed(2)}deg)`;
   let delay = 0;
+  const chars = [];
   text.split(/\s+/).filter(Boolean).forEach((w, i, arr) => {
-    const span = document.createElement('span');
-    span.className = 'word';
-    span.textContent = w;
-    const d = Math.max(180, w.length * MS_PER_CHAR);
-    span.style.setProperty('--d', d + 'ms');
-    span.style.setProperty('--delay', delay + 'ms');
-    span.style.transform = `translateY(${(Math.random() * 0.06 - 0.03).toFixed(3)}em)`;
-    delay += d + WORD_PAUSE;
-    el.appendChild(span);
+    const word = document.createElement('span');
+    word.className = 'word';
+    for (const c of w) {
+      const ch = document.createElement('span');
+      ch.className = 'ch';
+      ch.textContent = c;
+      ch.style.setProperty('--delay', delay + 'ms');
+      word.appendChild(ch);
+      chars.push([ch, delay]);
+      delay += MS_PER_CHAR;
+    }
+    delay += WORD_PAUSE;
+    el.appendChild(word);
     if (i < arr.length - 1) el.appendChild(document.createTextNode(' '));
   });
-  if (animate) {
-    el.classList.add('writing');
-    setTimeout(() => el.classList.remove('writing'), delay + 200);
-  }
-  el._writeTime = delay;
-  if (animate) slideUp(() => writing.appendChild(el));
-  else { writing.appendChild(el); clearTimeout(slideUp.t); slideUp.t = setTimeout(pruneOld, 100); }
+  el._writeTime = delay + 1300;
+
+  if (!animate) { writing.prepend(el); schedulePrune(); return; }
+
+  // apre lo spazio in alto spingendo giù gli altri messaggi
+  el.classList.add('magic', 'opening');
+  el.style.height = '0px';
+  writing.prepend(el);
+  const h = el.scrollHeight;
+  el.offsetHeight;
+  el.style.height = h + 'px';
+  setTimeout(() => { el.style.height = ''; el.classList.remove('opening'); }, 1300);
+
+  // le lettere compaiono dopo che lo spazio si è aperto un po'
+  const START = 500;
+  chars.forEach(([ch, d]) => {
+    ch.style.setProperty('--delay', (START + d) + 'ms');
+    setTimeout(() => sparkleAt(ch), START + d + 80);
+  });
+  setTimeout(() => el.classList.remove('magic'), START + el._writeTime);
+  schedulePrune(START + el._writeTime);
+}
+function schedulePrune(ms = 100) {
+  clearTimeout(schedulePrune.t);
+  schedulePrune.t = setTimeout(pruneOld, Math.max(ms, 1400));
 }
 
 function deleteMessage(el) {
@@ -278,7 +328,13 @@ function deleteMessage(el) {
   state.known.delete(text);
   LS('msg_banned', JSON.stringify([...state.banned]));
   el.classList.add('dying');
-  setTimeout(() => { el.remove(); updateHud(); }, 800);
+  setTimeout(() => {
+    el.style.height = el.offsetHeight + 'px';
+    el.classList.add('opening');
+    el.offsetHeight;
+    el.style.height = '0px'; el.style.paddingTop = el.style.paddingBottom = '0';
+    setTimeout(() => { el.remove(); updateHud(); }, 1200);
+  }, 800);
 }
 
 // Coda: se arrivano più messaggi insieme, li scrive uno alla volta
@@ -289,8 +345,8 @@ function nextInQueue() {
   if (text === undefined) { busy = false; return; }
   busy = true;
   addMessage(text, true);
-  const el = writing.lastElementChild;
-  setTimeout(nextInQueue, (el && el._writeTime || 0) + 900);
+  const el = writing.firstElementChild;
+  setTimeout(nextInQueue, (el && el._writeTime || 0) + 300);
 }
 
 // ─── LETTURA DATI (JSON da Apps Script oppure CSV) ────────────────────────────
@@ -404,7 +460,7 @@ addEventListener('mousemove', wake); wake();
 
 // ─── AVVIO ────────────────────────────────────────────────────────────────────
 addEventListener('resize', layoutStage);
-Promise.allSettled([document.fonts.load('40px "Cedarville Cursive"'), document.fonts.load('40px "Cedarville Cursive Local"')]).finally(() => {
+Promise.allSettled([document.fonts.load('40px "Short Stack"'), document.fonts.load('40px "Short Stack Local"')]).finally(() => {
   layoutStage();
   fetchMessages();
   setInterval(fetchMessages, POLL_MS);
