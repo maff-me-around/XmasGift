@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messaggi · Casa Kharfi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cedarville+Cursive&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  /* Copia locale del font: funziona anche se Google Fonts non è raggiungibile */
+  @font-face { font-family: 'Cedarville Cursive Local'; src: url('fonts/CedarvilleCursive.woff2') format('woff2'); font-display: swap; }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1b6b45; }
+
+  /* ── Lettera (stage con le proporzioni dell'immagine) ── */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: url('lettera.jpg') center / 100% 100% no-repeat;
+  }
+  /* Zona scrivibile: tra i due fregi, dentro i bordi del foglio (in % dell'immagine) */
+  #paper {
+    position: absolute;
+    left: 21%; right: 21%;
+    top: 21.5%; bottom: 10.5%;
+    overflow: hidden;
+    /* sfumatura in alto: i messaggi che salgono svaniscono */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  }
+  #writing {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    transition: transform 1.4s cubic-bezier(.25,.8,.3,1);
+    font-family: 'Cedarville Cursive', 'Cedarville Cursive Local', cursive;
+    color: #1d2540;
+    text-align: center;
+    line-height: 1.45;
+  }
+  .msg {
+    margin: 0.35em 0;
+    transition: opacity 0.8s;
+    cursor: context-menu;
+  }
+  .msg.dying { opacity: 0; }
+  .msg.hidden { display: none; }
+  .word {
+    display: inline-block;
+    padding: 0.15em 0.03em;
+    margin: -0.15em 0;
+    text-shadow: 0 0 0.6px rgba(29,37,64,0.55);
+  }
+  /* Scrittura a mano: ogni parola si "disegna" da sinistra a destra */
+  .msg.writing .word {
+    clip-path: inset(-30% 100% -30% -10%);
+    animation: write var(--d) linear var(--delay) forwards;
+  }
+  @keyframes write {
+    to { clip-path: inset(-30% -15% -30% -10%); }
+  }
+
+  /* ── Config panel ── */
+  #config {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.92);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 48px 56px; z-index: 200;
+    max-width: 500px; width: 90%;
+    font-family: 'DM Mono', monospace;
+    display: none;
+  }
+  #config h1 { font-family: 'Cedarville Cursive', cursive; font-size: 2rem; color: #f0ede6; margin-bottom: 24px; font-weight: normal; }
+  #config label {
+    display: block; font-size: 0.62rem; letter-spacing: 0.14em;
+    text-transform: uppercase; color: rgba(240,237,230,0.35); margin-bottom: 8px;
+  }
+  #config input[type=text] {
+    width: 100%; background: transparent;
+    border: none; border-bottom: 1px solid rgba(240,237,230,0.18);
+    color: #f0ede6; font-family: 'DM Mono', monospace;
+    font-size: 0.75rem; padding: 10px 0; outline: none; margin-bottom: 24px;
+  }
+  #config input[type=text]:focus { border-bottom-color: #e8d5a3; }
+  #config .hint { font-size: 0.62rem; color: rgba(240,237,230,0.3); margin-top: -16px; margin-bottom: 24px; line-height: 1.7; }
+  #config button {
+    background: #f0ede6; color: #080808; border: none;
+    padding: 14px 32px; font-family: 'DM Mono', monospace;
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; width: 100%;
+  }
+  #config button:hover { background: #e8d5a3; }
+  #error-msg { color: #c4786a; font-size: 0.68rem; margin-top: 12px; min-height: 20px; }
+
+  /* ── HUD ── */
+  #ui {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: rgba(255,255,255,0.45); pointer-events: none; z-index: 50;
+    transition: opacity 0.6s;
+  }
+  #badge {
+    position: fixed; top: 20px; right: 20px;
+    font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: #fff; background: rgba(0,0,0,0.5); padding: 4px 10px;
+    z-index: 50; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+  }
+  #badge.show { opacity: 1; }
+
+  /* ── Controls bar (si nasconde quando il mouse è fermo) ── */
+  #controls {
+    position: fixed; top: 14px; left: 14px;
+    display: flex; align-items: center; gap: 14px;
+    z-index: 50; font-family: 'DM Mono', monospace;
+    font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: rgba(255,255,255,0.7);
+    background: rgba(0,0,0,0.45); padding: 6px 12px;
+    transition: opacity 0.6s;
+  }
+  body.idle #controls, body.idle #ui { opacity: 0; pointer-events: none; }
+  body.idle { cursor: none; }
+  #controls button {
+    background: none; border: 1px solid rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.8); font-family: inherit; font-size: inherit;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 5px 12px; cursor: pointer;
+  }
+  #controls button:hover { border-color: #fff; color: #fff; }
+  #controls .sep { opacity: 0.3; }
+  #size-wrap { display: flex; align-items: center; gap: 8px; }
+  #size-slider { width: 90px; accent-color: #e8d5a3; cursor: pointer; }
+
+  /* ── Context menu ── */
+  #ctx-menu {
+    position: fixed; display: none;
+    background: rgba(0,0,0,0.85); border: 1px solid rgba(255,255,255,0.1);
+    font-family: 'DM Mono', monospace; font-size: 0.7rem; z-index: 300;
+  }
+  #ctx-menu div { padding: 10px 20px; cursor: pointer; color: #f0ede6; }
+  #ctx-menu div:hover { background: rgba(196,120,106,0.4); }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="paper"><div id="writing"></div></div>
+</div>
+
+<!-- Config -->
+<div id="config">
+  <h1>messaggi</h1>
+  <label>URL sorgente (Apps Script o CSV pubblico)</label>
+  <input type="text" id="sheet-url" value="https://script.google.com/macros/s/AKfycbwLUi0-47gEtudq0WJqEMPCle8BiAfyAVhTZsszr6OW4TThxOBnmFTSIeogUFSJHG3k/exec" />
+  <div class="hint">Va bene sia l'URL /exec dello script sia un link “Pubblica sul web → CSV”.</div>
+  <label>Colonna messaggi</label>
+  <input type="text" id="col-name" value="Scrivi qualcosa <3" />
+  <button onclick="applyConfig()">Salva ↗</button>
+  <div id="error-msg"></div>
+</div>
+
+<div id="ui">— messaggi —</div>
+<div id="badge">● nuovo messaggio</div>
+
+<div id="controls">
+  <button onclick="fetchMessages()">↺ aggiorna</button>
+  <span class="sep">|</span>
+  <div id="size-wrap">
+    <span>A</span>
+    <input type="range" id="size-slider" min="0.5" max="2" step="0.05" value="1">
+    <span style="font-size:0.85rem">A</span>
+  </div>
+  <span class="sep">|</span>
+  <button onclick="document.getElementById('config').style.display='block'">⚙ config</button>
+</div>
+
+<div id="ctx-menu"><div id="ctx-delete">🗑 Elimina messaggio</div></div>
+
+<script>
+// ─── IMPOSTAZIONI ─────────────────────────────────────────────────────────────
+const IMG_W = 2602, IMG_H = 1464;       // dimensioni di lettera.jpg
+const PAPER = { l: 0.17, r: 0.83, t: 0.0, b: 1.0 };  // zona da tenere sempre visibile
+const POLL_MS = 3000;                   // controllo nuovi messaggi ogni 3 secondi
+const MS_PER_CHAR = 90;                 // velocità di scrittura
+const WORD_PAUSE = 120;                 // pausa tra una parola e l'altra
+const FONT_FS = 0.042;                  // dimensione carattere (frazione dell'altezza della lettera)
+
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+const state = {
+  url: LS('msg_url') || document.getElementById('sheet-url').value,
+  colName: LS('msg_col') || document.getElementById('col-name').value,
+  known: new Set(),
+  banned: new Set(JSON.parse(LS('msg_banned') || '[]')),
+  sizeScale: parseFloat(LS('msg_size') || '1'),
+  firstLoad: true,
+  deleteTarget: null,
+};
+document.getElementById('sheet-url').value = state.url;
+document.getElementById('col-name').value = state.colName;
+document.getElementById('size-slider').value = state.sizeScale;
+
+const stage = document.getElementById('stage');
+const paper = document.getElementById('paper');
+const writing = document.getElementById('writing');
+
+// ─── LAYOUT: la lettera riempie lo schermo senza tagliare il foglio ───────────
+function layoutStage() {
+  const vw = innerWidth, vh = innerHeight;
+  const cover = Math.max(vw / IMG_W, vh / IMG_H);
+  const fitPaper = Math.min(vw / (IMG_W * (PAPER.r - PAPER.l)), vh / (IMG_H * (PAPER.b - PAPER.t)));
+  const s = Math.min(cover, fitPaper);
+  stage.style.width = IMG_W * s + 'px';
+  stage.style.height = IMG_H * s + 'px';
+  fitText();
+}
+
+// Dimensione del testo + rimozione dei messaggi ormai usciti in alto
+function fitText() {
+  writing.style.fontSize = (FONT_FS * stage.clientHeight * state.sizeScale) + 'px';
+}
+function pruneOld() {
+  const top = paper.getBoundingClientRect().top;
+  writing.querySelectorAll('.msg').forEach(m => {
+    if (m.getBoundingClientRect().bottom < top) { m.remove(); }
+  });
+}
+
+// I messaggi sono ancorati in basso: quando ne arriva uno nuovo il blocco
+// cresce verso l'alto; lo spostiamo giù della stessa quantità e poi lo
+// lasciamo scivolare su con la transizione.
+function slideUp(mutate) {
+  const before = writing.offsetHeight;
+  mutate();
+  const delta = writing.offsetHeight - before;
+  if (delta <= 0) return;
+  writing.style.transition = 'none';
+  writing.style.transform = `translateY(${delta}px)`;
+  writing.offsetHeight; // forza il reflow
+  writing.style.transition = '';
+  writing.style.transform = 'translateY(0)';
+  clearTimeout(slideUp.t);
+  slideUp.t = setTimeout(pruneOld, 1600);
+}
+
+// ─── SCRITTURA DI UN MESSAGGIO ────────────────────────────────────────────────
+function addMessage(text, animate) {
+  const el = document.createElement('p');
+  el.className = 'msg';
+  el.dataset.text = text;
+  el.style.transform = `rotate(${(Math.random() * 2 - 1).toFixed(2)}deg)`;
+  let delay = 0;
+  text.split(/\s+/).filter(Boolean).forEach((w, i, arr) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.textContent = w;
+    const d = Math.max(180, w.length * MS_PER_CHAR);
+    span.style.setProperty('--d', d + 'ms');
+    span.style.setProperty('--delay', delay + 'ms');
+    span.style.transform = `translateY(${(Math.random() * 0.06 - 0.03).toFixed(3)}em)`;
+    delay += d + WORD_PAUSE;
+    el.appendChild(span);
+    if (i < arr.length - 1) el.appendChild(document.createTextNode(' '));
+  });
+  if (animate) {
+    el.classList.add('writing');
+    setTimeout(() => el.classList.remove('writing'), delay + 200);
+  }
+  el._writeTime = delay;
+  if (animate) slideUp(() => writing.appendChild(el));
+  else { writing.appendChild(el); clearTimeout(slideUp.t); slideUp.t = setTimeout(pruneOld, 100); }
+}
+
+function deleteMessage(el) {
+  const text = el.dataset.text;
+  state.banned.add(text);
+  state.known.delete(text);
+  LS('msg_banned', JSON.stringify([...state.banned]));
+  el.classList.add('dying');
+  setTimeout(() => { el.remove(); updateHud(); }, 800);
+}
+
+// Coda: se arrivano più messaggi insieme, li scrive uno alla volta
+const queue = []; let busy = false;
+function enqueue(text) { queue.push(text); if (!busy) nextInQueue(); }
+function nextInQueue() {
+  const text = queue.shift();
+  if (text === undefined) { busy = false; return; }
+  busy = true;
+  addMessage(text, true);
+  const el = writing.lastElementChild;
+  setTimeout(nextInQueue, (el && el._writeTime || 0) + 900);
+}
+
+// ─── LETTURA DATI (JSON da Apps Script oppure CSV) ────────────────────────────
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); rows.push(row); row = []; cur = '';
+    } else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(h => h.trim());
+  return rows.slice(1).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ''])));
+}
+
+async function fetchMessages() {
+  try {
+    const res = await fetch(state.url, { cache: 'no-store', redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const body = await res.text();
+    let rows;
+    try { rows = JSON.parse(body); } catch { rows = parseCsv(body); }
+    if (!Array.isArray(rows)) throw new Error('formato dati non riconosciuto');
+
+    let newCount = 0;
+    for (const row of rows) {
+      const keys = Object.keys(row);
+      const k = keys.find(x => x.trim().toLowerCase() === state.colName.trim().toLowerCase()) ?? keys[1];
+      const msg = (row[k] ?? '').toString().trim();
+      if (!msg || state.known.has(msg) || state.banned.has(msg)) continue;
+      state.known.add(msg);
+      state.firstLoad ? addMessage(msg, false) : enqueue(msg);
+      newCount++;
+    }
+    if (newCount > 0 && !state.firstLoad) {
+      const badge = document.getElementById('badge');
+      badge.textContent = newCount === 1 ? '● nuovo messaggio' : `● ${newCount} nuovi`;
+      badge.classList.add('show');
+      setTimeout(() => badge.classList.remove('show'), 3000);
+    }
+    state.firstLoad = false;
+    updateHud();
+  } catch (e) {
+    document.getElementById('ui').textContent = 'errore: ' + e.message;
+    console.error(e);
+  }
+}
+
+function updateHud() {
+  const t = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const n = state.known.size;
+  document.getElementById('ui').textContent = `${n} messaggi · ${t}`;
+}
+
+function applyConfig() {
+  const url = document.getElementById('sheet-url').value.trim();
+  const col = document.getElementById('col-name').value.trim();
+  if (!url) { document.getElementById('error-msg').textContent = 'Inserisci un URL.'; return; }
+  const changed = url !== state.url || col !== state.colName;
+  state.url = url; state.colName = col || state.colName;
+  LS('msg_url', state.url); LS('msg_col', state.colName);
+  document.getElementById('config').style.display = 'none';
+  if (changed) { writing.innerHTML = ''; state.known.clear(); state.firstLoad = true; }
+  fetchMessages();
+}
+
+// ─── CONTROLLI ────────────────────────────────────────────────────────────────
+document.getElementById('size-slider').addEventListener('input', function () {
+  state.sizeScale = parseFloat(this.value);
+  LS('msg_size', this.value);
+  fitText();
+});
+
+const ctxMenu = document.getElementById('ctx-menu');
+document.addEventListener('contextmenu', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  e.preventDefault();
+  state.deleteTarget = msg;
+  ctxMenu.style.left = e.clientX + 'px';
+  ctxMenu.style.top = e.clientY + 'px';
+  ctxMenu.style.display = 'block';
+});
+document.getElementById('ctx-delete').addEventListener('click', () => {
+  if (state.deleteTarget) deleteMessage(state.deleteTarget);
+  state.deleteTarget = null;
+  ctxMenu.style.display = 'none';
+});
+document.addEventListener('click', () => { ctxMenu.style.display = 'none'; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ctxMenu.style.display = 'none';
+    const c = document.getElementById('config');
+    c.style.display = c.style.display === 'block' ? 'none' : 'block';
+  }
+});
+
+// Nasconde controlli e cursore dopo 3 secondi di inattività
+let idleT;
+function wake() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
+addEventListener('mousemove', wake); wake();
+
+// ─── AVVIO ────────────────────────────────────────────────────────────────────
+addEventListener('resize', layoutStage);
+Promise.allSettled([document.fonts.load('40px "Cedarville Cursive"'), document.fonts.load('40px "Cedarville Cursive Local"')]).finally(() => {
+  layoutStage();
+  fetchMessages();
+  setInterval(fetchMessages, POLL_MS);
+});
+</script>
+</body>
+</html>
