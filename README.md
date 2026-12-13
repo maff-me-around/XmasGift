@@ -1,6 +1,6 @@
 # Messaggi · Casa Kharfi
 
-I messaggi del Google Sheet compaiono scritti a mano (font Short Stack) al centro della lettera.
+I messaggi del Google Sheet compaiono scritti a mano (font Schoolbell) al centro della lettera.
 
 ## Pubblicare su GitHub Pages
 1. Crea un nuovo repository su GitHub e carica **tutti** i file di questa cartella mantenendo la struttura:

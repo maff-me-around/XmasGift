@@ -6,10 +6,11 @@
 <title>Messaggi · Casa Kharfi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Short+Stack&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<script src="lib/opentype.min.js"></script>
 <style>
-  /* Copia locale del font: funziona anche se Google Fonts non è raggiungibile */
-  @font-face { font-family: 'Short Stack Local'; src: url('fonts/ShortStack.woff2') format('woff2'); font-display: swap; }
+  /* Font Schoolbell (copia locale: lo stesso file serve per disegnare la scia magica) */
+  @font-face { font-family: 'Schoolbell'; src: url('fonts/Schoolbell.woff2') format('woff2'), url('fonts/Schoolbell.woff') format('woff'); font-display: block; }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #1b6b45; }
 
@@ -31,7 +32,7 @@
   }
   #writing {
     position: absolute; left: 0; right: 0; top: 0;
-    font-family: 'Short Stack', 'Short Stack Local', cursive;
+    font-family: 'Schoolbell', cursive;
     color: #1d2540;
     text-align: center;
     line-height: 1.2;
@@ -46,39 +47,19 @@
   .word { display: inline-block; white-space: nowrap; }
   .ch { display: inline-block; }
 
-  /* ── Comparsa magica: ogni lettera si materializza dorata e luminosa ── */
-  .msg.magic .ch {
-    opacity: 0;
-    animation: conjure 1.3s cubic-bezier(.2,.7,.3,1) var(--delay) forwards;
+  .bl { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+
+  /* ── Comparsa magica: le lettere restano invisibili finché la scia non le ha tracciate ── */
+  .msg.magic .ch { opacity: 0; transition: opacity 0.7s ease-out, color 1.6s ease-out, text-shadow 1.6s ease-out; }
+  .msg.magic .ch.inked {
+    opacity: 1; color: #1d2540;
+    animation: inkglow 1.6s ease-out;
   }
-  @keyframes conjure {
-    0%   { opacity: 0; filter: blur(10px); transform: translateY(-0.35em) scale(1.8) rotate(-8deg);
-           color: #fff6d0; text-shadow: 0 0 0.6em #ffd76a, 0 0 1.2em #ffb93b; }
-    35%  { opacity: 1; filter: blur(0);    transform: translateY(0) scale(1.08) rotate(0);
-           color: #fff2b8; text-shadow: 0 0 0.35em #ffd76a, 0 0 0.9em #ffb93b, 0 0 1.6em #ff9f2b; }
-    70%  { color: #c08a2a; text-shadow: 0 0 0.25em rgba(255,200,90,0.6); transform: scale(1); }
-    100% { opacity: 1; filter: blur(0); transform: none; color: #1d2540; text-shadow: none; }
+  @keyframes inkglow {
+    0%   { color: #b8860b; text-shadow: 0 0 0.25em rgba(255,205,90,0.9); }
+    100% { color: #1d2540; text-shadow: none; }
   }
-  /* Scintille */
-  #sparkles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .spark {
-    position: absolute; width: var(--s); height: var(--s);
-    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
-    background: radial-gradient(circle, #fffbe6 0%, #ffcc4d 30%, #e8a317 45%, rgba(232,163,23,0) 70%);
-    box-shadow: 0 0 calc(var(--s) * .8) rgba(255,190,60,.7);
-    border-radius: 50%;
-    animation: spark var(--t) ease-out forwards;
-  }
-  .spark.star {
-    background: none; border-radius: 0;
-    color: #f2b01e; font-size: var(--s); line-height: 1; text-align: center;
-    text-shadow: 0 0 4px #fff3c0, 0 0 10px #ffc94a; box-shadow: none;
-  }
-  @keyframes spark {
-    0%   { opacity: 0; transform: translate(0,0) scale(0.3) rotate(0); }
-    15%  { opacity: 1; transform: translate(calc(var(--dx) * .2), calc(var(--dy) * .2)) scale(1.1) rotate(40deg); }
-    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(180deg); }
-  }
+  #fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 
   /* ── Config panel ── */
   #config {
@@ -91,7 +72,7 @@
     font-family: 'DM Mono', monospace;
     display: none;
   }
-  #config h1 { font-family: 'Short Stack', 'Short Stack Local', cursive; font-size: 1.6rem; color: #f0ede6; margin-bottom: 24px; font-weight: normal; }
+  #config h1 { font-family: 'Schoolbell', cursive; font-size: 1.6rem; color: #f0ede6; margin-bottom: 24px; font-weight: normal; }
   #config label {
     display: block; font-size: 0.62rem; letter-spacing: 0.14em;
     text-transform: uppercase; color: rgba(240,237,230,0.35); margin-bottom: 8px;
@@ -167,7 +148,7 @@
 
 <div id="stage">
   <div id="paper"><div id="writing"></div></div>
-  <div id="sparkles"></div>
+  <canvas id="fx"></canvas>
 </div>
 
 <!-- Config -->
@@ -204,8 +185,8 @@
 const IMG_W = 2602, IMG_H = 1464;       // dimensioni di lettera.jpg
 const PAPER = { l: 0.17, r: 0.83, t: 0.0, b: 1.0 };  // zona da tenere sempre visibile
 const POLL_MS = 3000;                   // controllo nuovi messaggi ogni 3 secondi
-const MS_PER_CHAR = 55;                 // velocità di comparsa delle lettere
-const WORD_PAUSE = 90;                  // pausa tra una parola e l'altra
+const PEN_SPEED = 0.022;                // velocità della scia (in "caratteri" al millisecondo: più alto = più veloce)
+const GLITTER = 1.0;                    // quantità di scintille (1 = normale, 2 = doppio)
 const FONT_FS = 0.036;                  // dimensione carattere (frazione dell'altezza della lettera)
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -241,6 +222,7 @@ function layoutStage() {
 // Dimensione del testo + rimozione dei messaggi ormai usciti in basso
 function fitText() {
   writing.style.fontSize = (FONT_FS * stage.clientHeight * state.sizeScale) + 'px';
+  if (typeof resizeFx === 'function') resizeFx();
 }
 function pruneOld() {
   const bottom = paper.getBoundingClientRect().bottom;
@@ -249,53 +231,201 @@ function pruneOld() {
   });
 }
 
-// ─── SCINTILLE ────────────────────────────────────────────────────────────────
-const sparkLayer = document.getElementById('sparkles');
-function sparkleAt(ch) {
-  const r = ch.getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  const fs = parseFloat(writing.style.fontSize) || 30;
-  const n = 3 + Math.floor(Math.random() * 2);
+// ─── MOTORE DELLA SCIA MAGICA ─────────────────────────────────────────────────
+// Le forme delle lettere vengono lette dal file del font; una "punta" luminosa
+// percorre il tratto di ogni lettera lasciando polvere dorata e stelline.
+let FONT = null;
+try { opentype.load('fonts/Schoolbell.woff', (err, f) => { if (!err) FONT = f; else console.warn(err); }); }
+catch (e) { console.warn('opentype non disponibile', e); }
+
+const fx = document.getElementById('fx');
+const ctx = fx.getContext('2d');
+const particles = [];
+const jobs = [];
+let fxRunning = false, lastT = 0;
+
+function resizeFx() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fx.width = stage.clientWidth * dpr;
+  fx.height = stage.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// Sprite pre-disegnati (molto più veloci di shadowBlur)
+function makeSprite(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  draw(c.getContext('2d'), 64); return c;
+}
+const SPR_DOT = makeSprite((g, r) => {
+  const gr = g.createRadialGradient(r, r, 0, r, r, r);
+  gr.addColorStop(0, 'rgba(255,255,250,1)');
+  gr.addColorStop(0.1, 'rgba(255,244,200,1)');
+  gr.addColorStop(0.18, 'rgba(250,196,60,0.95)');
+  gr.addColorStop(0.32, 'rgba(226,150,20,0.35)');
+  gr.addColorStop(0.6, 'rgba(210,130,10,0.07)');
+  gr.addColorStop(1, 'rgba(200,120,10,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+const SPR_STAR = makeSprite((g, r) => {
+  const ray = (ang, len, w) => {
+    g.save(); g.translate(r, r); g.rotate(ang);
+    const lg = g.createLinearGradient(-len, 0, len, 0);
+    lg.addColorStop(0, 'rgba(240,170,40,0)');
+    lg.addColorStop(0.5, 'rgba(255,255,240,1)');
+    lg.addColorStop(1, 'rgba(240,170,40,0)');
+    g.fillStyle = lg; g.beginPath();
+    g.moveTo(-len, 0); g.lineTo(0, -w); g.lineTo(len, 0); g.lineTo(0, w); g.closePath(); g.fill();
+    g.restore();
+  };
+  const gr = g.createRadialGradient(r, r, 0, r, r, r * 0.45);
+  gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.25, 'rgba(255,210,90,0.9)'); gr.addColorStop(0.6, 'rgba(225,150,20,0.3)'); gr.addColorStop(1, 'rgba(220,140,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  ray(0, r, 2.6); ray(Math.PI / 2, r, 2.6);
+  ray(Math.PI / 4, r * 0.45, 1.6); ray(-Math.PI / 4, r * 0.45, 1.6);
+});
+
+function spawn(x, y, fs, nx, ny) {
+  const R = Math.random;
+  const n = Math.max(1, Math.round((1.5 + R() * 2) * GLITTER));
   for (let i = 0; i < n; i++) {
-    const sp = document.createElement('div');
-    const star = Math.random() < 0.35;
-    sp.className = 'spark' + (star ? ' star' : '');
-    if (star) sp.textContent = Math.random() < 0.5 ? '✦' : '✧';
-    const size = fs * (star ? 0.35 + Math.random() * 0.3 : 0.25 + Math.random() * 0.35);
-    sp.style.setProperty('--s', size + 'px');
-    sp.style.setProperty('--t', (700 + Math.random() * 700) + 'ms');
-    sp.style.setProperty('--dx', ((Math.random() - 0.5) * fs * 1.6) + 'px');
-    sp.style.setProperty('--dy', (-(0.3 + Math.random()) * fs * 1.2) + 'px');
-    sp.style.left = (r.left - sr.left + r.width * Math.random()) + 'px';
-    sp.style.top  = (r.top - sr.top + r.height * (0.2 + Math.random() * 0.6)) + 'px';
-    sp.addEventListener('animationend', () => sp.remove());
-    sparkLayer.appendChild(sp);
+    const r = R();
+    const spread = r < 0.6 ? fs * 0.04 : r < 0.9 ? fs * 0.14 : fs * 0.35;   // nucleo denso + polvere sparsa
+    particles.push({
+      x: x + (R() - 0.5) * 2 * spread, y: y + (R() - 0.5) * 2 * spread,
+      vx: (R() - 0.5) * 0.014 * fs / 30, vy: (R() - 0.35) * 0.012 * fs / 30,
+      age: 0, life: 1400 + R() * 2400,
+      size: fs * (r < 0.6 ? 0.1 + R() * 0.2 : 0.07 + R() * 0.12), star: false, tw: R() * 6.28, tws: 0.004 + R() * 0.012,
+    });
+  }
+  if (R() < 0.09 * GLITTER) {   // stelle a quattro punte
+    particles.push({ x: x + (R() - 0.5) * fs * 0.4, y: y + (R() - 0.5) * fs * 0.4, vx: 0, vy: 0.001,
+      age: 0, life: 1200 + R() * 1600, size: fs * (0.9 + R() * 1.3), star: true, tw: R() * 6.28, tws: 0.003 + R() * 0.004 });
   }
 }
 
+// Trasforma il glifo in una lista di tracciati (polilinee) da percorrere
+function glyphStrokes(ch, x, y, fs) {
+  if (!FONT) return null;
+  const cmds = FONT.getPath(ch, x, y, fs).commands;
+  const contours = []; let cur = null, px = 0, py = 0, sx = 0, sy = 0;
+  const STEPS = 10;
+  for (const c of cmds) {
+    if (c.type === 'M') { cur = [{ x: c.x, y: c.y }]; contours.push(cur); px = sx = c.x; py = sy = c.y; }
+    else if (c.type === 'L') { cur.push({ x: c.x, y: c.y }); px = c.x; py = c.y; }
+    else if (c.type === 'Q') {
+      for (let i = 1; i <= STEPS; i++) { const t = i / STEPS, u = 1 - t;
+        cur.push({ x: u*u*px + 2*u*t*c.x1 + t*t*c.x, y: u*u*py + 2*u*t*c.y1 + t*t*c.y }); }
+      px = c.x; py = c.y;
+    } else if (c.type === 'C') {
+      for (let i = 1; i <= STEPS; i++) { const t = i / STEPS, u = 1 - t;
+        cur.push({ x: u*u*u*px + 3*u*u*t*c.x1 + 3*u*t*t*c.x2 + t*t*t*c.x,
+                   y: u*u*u*py + 3*u*u*t*c.y1 + 3*u*t*t*c.y2 + t*t*t*c.y }); }
+      px = c.x; py = c.y;
+    } else if (c.type === 'Z' && cur) { cur.push({ x: sx, y: sy }); }
+  }
+  return contours.filter(c => c.length > 1);
+}
+
+// Prepara il "percorso della penna" per un messaggio già inserito nella pagina
+function startMagic(el, onDone) {
+  const sr = stage.getBoundingClientRect();
+  const fs = parseFloat(writing.style.fontSize) || 30;
+  const chars = [];
+  el.querySelectorAll('.word').forEach(word => {
+    const base = word.querySelector('.bl').getBoundingClientRect().top - sr.top;
+    word.querySelectorAll('.ch').forEach(ch => {
+      const r = ch.getBoundingClientRect();
+      let strokes = glyphStrokes(ch.textContent, r.left - sr.left, base, fs);
+      if (!strokes || !strokes.length) {
+        // riserva: un ricciolo che attraversa la lettera
+        const x0 = r.left - sr.left, w = r.width, yc = base - fs * 0.3, pts = [];
+        for (let i = 0; i <= 20; i++) pts.push({ x: x0 + w * i / 20, y: yc + Math.sin(i / 20 * 6.28) * fs * 0.2 });
+        strokes = [pts];
+      }
+      chars.push({ el: ch, strokes });
+    });
+  });
+  jobs.push({ el, chars, fs, ci: 0, si: 0, pi: 0, carry: 0, tip: null, onDone });
+  if (!fxRunning) { fxRunning = true; lastT = performance.now(); requestAnimationFrame(tick); }
+}
+
+function advance(job, dt) {
+  let budget = PEN_SPEED * job.fs * dt;        // pixel da percorrere in questo frame
+  const step = Math.max(1, job.fs * 0.035);  // distanza tra un granello e l'altro
+  while (budget > 0 && job.ci < job.chars.length) {
+    const c = job.chars[job.ci];
+    const stroke = c.strokes[job.si];
+    if (!stroke || job.pi >= stroke.length - 1) {
+      job.si++; job.pi = 0; job.carry = 0;
+      if (job.si >= c.strokes.length) { const e = c.el; setTimeout(() => e.classList.add('inked'), 600); job.ci++; job.si = 0; }
+      continue;
+    }
+    const a = stroke[job.pi], b = stroke[job.pi + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 0.001;
+    let t = job.carry;
+    while (t < len && budget > 0) {
+      const k = t / len;
+      job.tip = { x: a.x + dx * k, y: a.y + dy * k };
+      spawn(job.tip.x, job.tip.y, job.fs);
+      t += step; budget -= step;
+    }
+    if (t >= len) { job.pi++; job.carry = t - len; } else job.carry = t;
+  }
+  return job.ci >= job.chars.length;
+}
+
+function tick(now) {
+  const dt = Math.min(50, now - lastT); lastT = now;
+  for (let i = jobs.length - 1; i >= 0; i--) {
+    if (advance(jobs[i], dt)) { const j = jobs.splice(i, 1)[0]; j.done = true; j.onDone && j.onDone(); }
+  }
+  ctx.clearRect(0, 0, fx.width, fx.height);
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.age += dt;
+    if (p.age >= p.life) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.tw += p.tws * dt;
+    const t = p.age / p.life;
+    const fadeIn = Math.min(1, p.age / 60);
+    const a = fadeIn * (1 - t) * (0.55 + 0.45 * Math.sin(p.tw));
+    if (a <= 0.01) continue;
+    const s = p.size * (p.star ? (0.6 + 0.4 * Math.sin(p.tw)) : (1 - t * 0.6));
+    ctx.globalAlpha = a;
+    ctx.drawImage(p.star ? SPR_STAR : SPR_DOT, p.x - s / 2, p.y - s / 2, s, s);
+  }
+  // la punta della "bacchetta"
+  for (const j of jobs) if (j.tip) {
+    const s = j.fs * 1.3, pulse = 0.85 + 0.15 * Math.sin(now / 60);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(SPR_DOT, j.tip.x - s / 2, j.tip.y - s / 2, s, s);
+    ctx.globalAlpha = 0.9;
+    const t2 = s * 1.8 * pulse;
+    ctx.drawImage(SPR_STAR, j.tip.x - t2 / 2, j.tip.y - t2 / 2, t2, t2);
+  }
+  ctx.globalAlpha = 1;
+  if (jobs.length || particles.length) requestAnimationFrame(tick);
+  else { fxRunning = false; ctx.clearRect(0, 0, fx.width, fx.height); }
+}
+
 // ─── COMPARSA DI UN MESSAGGIO (in alto) ───────────────────────────────────────
-function addMessage(text, animate) {
+function addMessage(text, animate, onDone) {
   const el = document.createElement('p');
   el.className = 'msg';
   el.dataset.text = text;
-  let delay = 0;
-  const chars = [];
   text.split(/\s+/).filter(Boolean).forEach((w, i, arr) => {
     const word = document.createElement('span');
     word.className = 'word';
+    const bl = document.createElement('i'); bl.className = 'bl'; word.appendChild(bl);
     for (const c of w) {
       const ch = document.createElement('span');
       ch.className = 'ch';
       ch.textContent = c;
-      ch.style.setProperty('--delay', delay + 'ms');
       word.appendChild(ch);
-      chars.push([ch, delay]);
-      delay += MS_PER_CHAR;
     }
-    delay += WORD_PAUSE;
     el.appendChild(word);
     if (i < arr.length - 1) el.appendChild(document.createTextNode(' '));
   });
-  el._writeTime = delay + 1300;
 
   if (!animate) { writing.prepend(el); schedulePrune(); return; }
 
@@ -306,16 +436,14 @@ function addMessage(text, animate) {
   const h = el.scrollHeight;
   el.offsetHeight;
   el.style.height = h + 'px';
-  setTimeout(() => { el.style.height = ''; el.classList.remove('opening'); }, 1300);
-
-  // le lettere compaiono dopo che lo spazio si è aperto un po'
-  const START = 500;
-  chars.forEach(([ch, d]) => {
-    ch.style.setProperty('--delay', (START + d) + 'ms');
-    setTimeout(() => sparkleAt(ch), START + d + 80);
-  });
-  setTimeout(() => el.classList.remove('magic'), START + el._writeTime);
-  schedulePrune(START + el._writeTime);
+  setTimeout(() => {
+    el.style.height = ''; el.classList.remove('opening');
+    startMagic(el, () => {
+      setTimeout(() => el.classList.remove('magic'), 1800);
+      schedulePrune(1800);
+      onDone && onDone();
+    });
+  }, 900);
 }
 function schedulePrune(ms = 100) {
   clearTimeout(schedulePrune.t);
@@ -344,9 +472,7 @@ function nextInQueue() {
   const text = queue.shift();
   if (text === undefined) { busy = false; return; }
   busy = true;
-  addMessage(text, true);
-  const el = writing.firstElementChild;
-  setTimeout(nextInQueue, (el && el._writeTime || 0) + 300);
+  addMessage(text, true, () => setTimeout(nextInQueue, 400));
 }
 
 // ─── LETTURA DATI (JSON da Apps Script oppure CSV) ────────────────────────────
@@ -460,7 +586,7 @@ addEventListener('mousemove', wake); wake();
 
 // ─── AVVIO ────────────────────────────────────────────────────────────────────
 addEventListener('resize', layoutStage);
-Promise.allSettled([document.fonts.load('40px "Short Stack"'), document.fonts.load('40px "Short Stack Local"')]).finally(() => {
+Promise.allSettled([document.fonts.load('40px "Schoolbell"')]).finally(() => {
   layoutStage();
   fetchMessages();
   setInterval(fetchMessages, POLL_MS);
